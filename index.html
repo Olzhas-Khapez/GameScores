@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ойын ұпайлары</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #eef3ee;
+    color: #16302b;
+    padding: 40px 16px;
+  }
+  main { max-width: 920px; margin: 0 auto; }
+  h1 { font-size: 36px; }
+  .intro { margin: 6px 0 28px; color: #48635c; }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 24px; align-items: start; }
+  form { background: #fff; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+  h2 { font-size: 18px; margin-bottom: 14px; }
+  label { display: block; font-size: 14px; margin-bottom: 12px; }
+  input, select {
+    display: block; width: 100%; margin-top: 5px; padding: 10px;
+    font: inherit; font-size: 16px; color: inherit; background: #fff;
+    border: 1px solid #a9bbb5; border-radius: 8px;
+  }
+  button {
+    width: 100%; padding: 11px; border: 0; border-radius: 8px;
+    background: #16302b; color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+  }
+  button:hover { background: #26504a; }
+  input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #f2b632; outline-offset: 1px; }
+  .board { background: #16302b; color: #fff; border-radius: 12px; padding: 24px; }
+  ol { list-style: none; padding: 0; }
+  li { display: grid; grid-template-columns: 36px 1fr auto; gap: 6px 10px; align-items: center; padding: 12px 0; border-top: 1px solid #315049; }
+  .place { font-size: 20px; font-weight: 700; color: #a9c4bc; }
+  .name { font-size: 18px; overflow-wrap: anywhere; }
+  .score { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .track { grid-column: 2 / -1; height: 6px; border-radius: 3px; background: #26453f; }
+  .bar { height: 100%; border-radius: 3px; background: #7fa79c; }
+  li:first-child .place, li:first-child .score { color: #f2b632; }
+  li:first-child .bar { background: #f2b632; }
+  #message { min-height: 24px; margin-bottom: 12px; font-weight: 600; }
+  .ok { color: #1d6b4f; }
+  .error { color: #b3261e; }
+  #reset { margin-top: 18px; background: transparent; border: 1px solid #5d7f77; }
+  #reset:hover { background: #26453f; }
+  @media (max-width: 720px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ойын ұпайлары</h1>
+  <p class="intro">Ойыншы қосыңыз, ұпай беріңіз. Рейтинг өзі сұрыпталады.</p>
+  <p id="message" role="status"></p>
+
+  <div class="layout">
+    <div>
+      <form id="playerForm">
+        <h2>Жаңа ойыншы</h2>
+        <label>Аты <input id="playerName" maxlength="30" required></label>
+        <button>Ойыншы қосу</button>
+      </form>
+      <form id="pointsForm">
+        <h2>Ұпай беру</h2>
+        <label>Ойыншы <select id="playerSelect"></select></label>
+        <label>Ұпай <input id="points" type="number" step="1" required></label>
+        <button>Ұпай қосу</button>
+      </form>
+    </div>
+    <section class="board">
+      <h2>Рейтинг</h2>
+      <ol id="leaderboard"></ol>
+      <button id="reset" type="button">Бастапқы күйге қайтару</button>
+    </section>
+  </div>
+</main>
+
+<script>
+// Бастапқы бес ойыншы (main.py файлындағыдай)
+const START = { Olzhas: 120, Aruzhan: 150, Dias: 90, Madina: 200, Timur: 60 };
+let players = load();
+
+// Ұпайлар браузерде сақталады, бет жабылса да жоғалмайды
+function load() {
+  try { return JSON.parse(localStorage.getItem("gameScores")) || { ...START }; }
+  catch { return { ...START }; }
+}
+function save() {
+  try { localStorage.setItem("gameScores", JSON.stringify(players)); } catch {}
+}
+
+function showMessage(text, type) {
+  const box = document.getElementById("message");
+  box.textContent = text;
+  box.className = type;
+}
+
+// Ойыншы қосу
+function addPlayer(name) {
+  if (name === "") return showMessage("Қате: ойыншының атын жазыңыз", "error");
+  if (Object.hasOwn(players, name)) return showMessage("Қате: мұндай ойыншы бар", "error");
+  players[name] = 0;
+  showMessage(name + " қосылды", "ok");
+}
+
+// Ұпай қосу, теріс ұпайға тыйым салу
+function addPoints(name, points) {
+  if (points < 0) return showMessage("Қате: теріс ұпай қосуға болмайды", "error");
+  players[name] = players[name] + points;
+  showMessage(name + ": +" + points + " ұпай", "ok");
+}
+
+// Рейтингті көптен азға қарай сұрыптап көрсету
+function showLeaderboard() {
+  const ranking = Object.entries(players).sort((a, b) => b[1] - a[1]);
+  const max = Math.max(1, ranking[0][1]);
+  const list = document.getElementById("leaderboard");
+  const select = document.getElementById("playerSelect");
+  const chosen = select.value;
+  list.replaceChildren();
+  select.replaceChildren();
+
+  ranking.forEach(([name, score], i) => {
+    const row = document.createElement("li");
+    for (const [cls, text] of [["place", i + 1], ["name", name], ["score", score]]) {
+      const cell = document.createElement("span");
+      cell.className = cls;
+      cell.textContent = text;
+      row.append(cell);
+    }
+    const track = document.createElement("div");
+    const bar = document.createElement("div");
+    track.className = "track";
+    bar.className = "bar";
+    bar.style.width = (score / max) * 100 + "%";
+    track.append(bar);
+    row.append(track);
+    list.append(row);
+    select.append(new Option(name, name));
+  });
+  if (Object.hasOwn(players, chosen)) select.value = chosen;
+}
+
+function update() { save(); showLeaderboard(); }
+
+document.getElementById("playerForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  addPlayer(document.getElementById("playerName").value.trim());
+  update();
+  e.target.reset();
+});
+document.getElementById("pointsForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = document.getElementById("points");
+  addPoints(document.getElementById("playerSelect").value, Number(input.value));
+  update();
+  input.value = "";
+});
+document.getElementById("reset").addEventListener("click", () => {
+  players = { ...START };
+  update();
+  showMessage("Бастапқы деректер қайтарылды", "ok");
+});
+
+showLeaderboard();
+</script>
+</body>
+</html>
