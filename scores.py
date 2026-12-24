@@ -6,4 +6,4 @@ def add_player(name):
 
 
 def add_points(name, points):
-    pass
+        players[name] = players[name] + points
