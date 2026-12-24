@@ -6,4 +6,7 @@ def add_player(name):
 
 
 def add_points(name, points):
-        players[name] = players[name] + points
+    if points < 0:
+        print("Қате: теріс ұпай қосуға болмайды")
+        return
+    players[name] = players[name] + points
